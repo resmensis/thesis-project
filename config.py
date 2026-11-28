@@ -186,9 +186,12 @@ class HyperGridConfig:
 
     mlp_extended: Dict = field(default_factory=lambda: {
         "activation": ["relu"],
-        "alpha": [1e-6, 1e-5, 1e-4, 1e-3, 1e-2],
-        "learning_rate_init": [1e-2, 1e-3, 5e-4, 1e-4],
-        "max_iter": [400],
+        # sklearn uses L2 regularization, not Gu et al.'s L1 penalty.
+        "alpha": [1e-5, 1e-4, 1e-3],
+        "learning_rate_init": [0.001, 0.01],
+        "batch_size": [10000],
+        "max_iter": [100],
+        "n_iter_no_change": [5],
     })
 
     lstm_base: Dict = field(default_factory=lambda: {
