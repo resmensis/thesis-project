@@ -36,7 +36,7 @@ def main():
     freq_cfg = CharacteristicsFrequency()
     log_cfg = LoggingConfig()
     window_cfg = WindowConfig(window_type="expanding")
-    model_cfg = ModelSelectionConfig(run_all_models = False,
+    model_cfg = ModelSelectionConfig(run_all_models = True,
                                      models_to_run= ["MLP"]
                                     )
     eval_cfg = EvaluationConfig()

@@ -608,7 +608,7 @@ def compute_average_feature_importance(
     logger.info("Computing average feature importance.")
 
     feature_importance_dir = Path(feature_importance_dir)
-    output_dir = Path(output_dir) / regime_mode
+    output_dir = Path(output_dir)
 
     results = {}
 

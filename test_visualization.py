@@ -24,6 +24,8 @@ from evaluation import evaluate_predictions
 from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metrics, cumulative_returns, portfolio_r2
 
 
+used_merged: bool = False
+
 repro_cfg = ReproducibilityConfig(random_state=42)
 cache_cfg = CacheConfig(force_rebuild_feature_set=False, force_rebuild_dataset=False)
 data_cfg = DataFilesConfig()
@@ -78,8 +80,32 @@ for i in ["expanding","rolling"]:
     pred_window_path = (
         f"{regime_cfg.mode}" #_mode-{window_cfg.window_type}_window
         if regime_cfg.mode=="coding" 
-        else f"{regime_cfg.mode}_mode-{i}_window/{feature_suffix}_{model_suffix}_{grid_suffix}" #window_cfg.window_type
+        else f"{regime_cfg.mode}_merged/{i}_window" #window_cfg.window_type
     )
+    pred_path = f"output/{pred_window_path}"
+    all_predictions_path = f"{pred_path}/all_predictions.parquet"
+    all_predictions_with_fama_path = f"{pred_path}/all_predictions_fama_french.parquet"
+    yearly_predictions_path = f"{pred_path}/predictions"
+
+    evaluation_path = f"{pred_path}/evaluation"
+
+    visualization_path = f"{pred_path}/visualization"
+
+
+for i in ["expanding","rolling"]:
+
+    if used_merged:
+        pred_window_path = (
+            f"{regime_cfg.mode}" #_mode-{window_cfg.window_type}_window
+            if regime_cfg.mode=="coding" 
+            else f"{regime_cfg.mode}_merged/{i}_window" #window_cfg.window_type
+        )
+    else:
+        pred_window_path = (
+            f"{regime_cfg.mode}" #_mode-{window_cfg.window_type}_window
+            if regime_cfg.mode=="coding" 
+            else f"{regime_cfg.mode}_mode-{i}_window/{feature_suffix}_{model_suffix}_{grid_suffix}" #window_cfg.window_type
+        )
     pred_path = f"output/{pred_window_path}"
     all_predictions_path = f"{pred_path}/all_predictions.parquet"
     all_predictions_with_fama_path = f"{pred_path}/all_predictions_fama_french.parquet"
