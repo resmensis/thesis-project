@@ -21,7 +21,7 @@ from dataset_builder import build_complete_dataset
 from features import build_feature_panel
 from prediction_window import run_pred_window
 from evaluation import evaluate_predictions
-from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metrics, cumulative_returns, portfolio_r2
+from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metrics, cumulative_returns, portfolio_r2, feature_importance_plot
 
 
 used_merged: bool = False
@@ -140,7 +140,8 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"r2_extended_{i}",
         sample_years="1987 -- 2021",
-        label="tab:stock_prediction_performance_extended"
+        label="tab:stock_prediction_performance_extended",
+        
     )
 
     r2_metrics_original_table = r2_metrics(
@@ -194,5 +195,15 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"prespecified_portfolio_r2_{i}",
         sample_years="1987 -- 2021",
+    )
+
+    feature_importance_plot(
+        importance_dir=pred_path,
+        output_path=visualization_path,
+        file_name=f"feature_importance_top25_{i}",
+        freq_config=freq_cfg,
+        top_n=25,
+        show_std=False,
+        sample_years="1987--2021",
     )
 

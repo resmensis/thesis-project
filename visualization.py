@@ -18,12 +18,18 @@ def r2_metrics(
     file_name: str,
     sample_years: str,
     label: str = "tab:stock_prediction_performance",
+    n_obs_overall: int | None = None,
 ) -> Path:
     """
     Write a Gu et al. Table 1-style LaTeX table with a grouped bar chart.
 
     Required columns:
         model, r2_overall, r2_top, r2_bottom, subsample_size
+
+    Optional column:
+        n_obs_overall: number of out-of-sample stock-month observations per model.
+        If absent, the n_obs_overall argument is used for all models. If neither is
+        given, no N row is reported.
 
     R2 values must be fractions, not percentages.
     Model labels supplied by the caller are treated as LaTeX.
@@ -69,6 +75,18 @@ def r2_metrics(
         [np.inf, -np.inf], np.nan
     )
 
+    # Number of observations: per-model column takes priority over argument.
+    if "n_obs_overall" in table.columns:
+        table["n_obs_overall"] = pd.to_numeric(table["n_obs_overall"], errors="raise")
+    elif n_obs_overall is not None:
+        table["n_obs_overall"] = float(n_obs_overall)
+    report_n = "n_obs_overall" in table.columns
+    if report_n:
+        table["n_obs_overall"] = table["n_obs_overall"].replace([np.inf, -np.inf], np.nan)
+        valid_n = table["n_obs_overall"].dropna()
+        if (valid_n < 0).any() or (valid_n != valid_n.round()).any():
+            raise ValueError("n_obs_overall must contain non-negative integers.")
+
     preferred_order = eval_config.preferred_order
 
     available = table["model"].tolist()
@@ -113,9 +131,21 @@ def r2_metrics(
     def format_value(value):
         return "--" if pd.isna(value) else f"{value:.2f}"
 
+    def format_count(value):
+        if pd.isna(value):
+            return "--"
+        return f"{int(round(value)):,}".replace(",", r"\,")
+
     def table_row(title, column):
         values = " & ".join(
             format_value(percent.loc[name, column])
+            for name in ordered
+        )
+        return f"{title} & {values}" + r" \\"
+
+    def count_row(title):
+        values = " & ".join(
+            format_count(table.loc[name, "n_obs_overall"])
             for name in ordered
         )
         return f"{title} & {values}" + r" \\"
@@ -137,8 +167,9 @@ def r2_metrics(
         r"\begin{threeparttable}",
         (
             r"\caption{Monthly out-of-sample stock-level prediction " #
-            r"performance (percentage $R^2_{\mathrm{OOS}}$)}"
+            r"performance (percentage $R^2_{\mathrm{OOS}}$)"
             f": {escape_latex(sample_years)}"
+            r"}"
         ),
         rf"\label{{{label}}}",
         r"\begingroup",
@@ -158,10 +189,19 @@ def r2_metrics(
         table_row("All", "r2_overall"),
         table_row(f"Top {subsample_size:,}", "r2_top"),
         table_row(f"Bottom {subsample_size:,}", "r2_bottom"),
+    ]
+
+    if report_n:
+        lines.extend([
+            r"\midrule",
+            count_row(r"$N$"),
+        ])
+
+    lines.extend([
         r"\bottomrule",
         r"\end{tabular*}",
         r"\endgroup",
-    ]
+    ])
 
     if plot_models:
         ticks = ",".join(str(i) for i in range(len(plot_models)))
@@ -188,7 +228,7 @@ def r2_metrics(
             r"ymajorgrids=true,",
             r"grid style={gray!25},",
             r"legend style={",
-            r"at={(0.01,0.99)},anchor=north west,",
+            r"at={(0.01,0.39)},anchor=north west,",
             r"draw=none,fill=white,font=\scriptsize",
             r"},",
             r"legend cell align=left,",
@@ -224,6 +264,15 @@ def r2_metrics(
         f"Top {subsample_size:,} and Bottom {subsample_size:,} denote "
         "the largest and smallest market-value stocks selected "
         "within each month, respectively. "
+    )
+
+    if report_n:
+        notes += (
+            r"$N$ denotes the number of stock-month observations in the "
+            r"out-of-sample evaluation sample. "
+        )
+
+    notes += (
         f"The out-of-sample period is {escape_latex(sample_years)}. "
         "The lower panel compares the statistics reported above."
     )
@@ -263,7 +312,6 @@ def r2_metrics(
     )
 
     return output_path
-
 
 def dm_tests(
     dm_tests: pd.DataFrame,
@@ -1010,6 +1058,7 @@ def cumulative_returns(
     models: list[str] | None = None,
     label: str = "fig:cumulative_returns",
     invert_short: bool = False,
+    legend_columns: int = -1,
 ) -> Path:
     """
     Export a Gu et al. Figure 9-style LaTeX (pgfplots) figure.
@@ -1032,6 +1081,8 @@ def cumulative_returns(
     portfolio must be a string ("1".."10" or "high_minus_low").
     invert_short: if True, plot the negative of the bottom-decile
         cumulative log return (economic short position).
+    legend_columns: number of legend columns above the plot. -1 places all
+        entries in a single row (Gu et al. style); e.g. 5 wraps to two rows.
 
     Uses eval_config.preferred_order, default_labels, default_sublabels,
     exclude_from_plot, cumulative_return_models and nber_recessions.
@@ -1070,7 +1121,7 @@ def cumulative_returns(
         if not pd.DatetimeIndex(dates).is_month_start.all():
             raise ValueError("Dates must be month-start timestamps.")
         return dates
-    
+
     def clean_returns(values, name):
         out = pd.to_numeric(values, errors="raise").replace(
             [np.inf, -np.inf], np.nan
@@ -1286,9 +1337,11 @@ def cumulative_returns(
         r"axis y line*=left,",
         r"ymajorgrids=true,",
         r"grid style={gray!25},",
+        rf"legend columns={legend_columns},",
         r"legend style={",
-        r"at={(0.01,0.99)},anchor=north west,",
-        r"draw=none,fill=white,font=\scriptsize",
+        r"at={(0.5,1.02)},anchor=south,",
+        r"draw=none,fill=none,font=\scriptsize,inner sep=1pt,",
+        r"/tikz/every even column/.append style={column sep=0.3cm}",
         r"},",
         r"legend cell align=left,",
         r"]",
@@ -1314,16 +1367,15 @@ def cumulative_returns(
 
     if market_cum is not None:
         lines.extend([
-            rf"\addplot[black,solid,no marks,thick] "
+            rf"\addplot[black,solid,no marks,very thick] "
             rf"coordinates {{{coords(market_cum)}}};",
-            r"\addlegendentry{S\&P 500}",
+            r"\addlegendentry{SP500-$R_f$}",
         ])
 
+    # Boxed key as the last legend entry (Gu et al. style)
     lines.extend([
-        r"\addlegendimage{black,solid,thick}",
-        r"\addlegendentry{Long}",
-        r"\addlegendimage{black,dashed,thick}",
-        r"\addlegendentry{Short}",
+        r"\addlegendimage{empty legend}",
+        r"\addlegendentry{\fbox{\strut solid = long\quad dash = short}}",
         r"\end{axis}",
         r"\end{tikzpicture}",
     ])
@@ -1365,7 +1417,6 @@ def cumulative_returns(
     )
 
     return output_path
-
 
 def portfolio_r2(
     fama_french_portfolio_metrics: pd.DataFrame,
@@ -1684,6 +1735,9 @@ def write_split_tex(
     window_cfg,
     out_path: str,
     test_end_year: int | None = None,
+    title: str = "Data Splits over Testing Years",
+    caption: str | None = None,
+    label: str = "fig:data_splits",
 ):
     obs = pd.read_csv(obs_csv_path, parse_dates=["month"])
     test_end_year = test_end_year or window_cfg.test_end_year_extended
@@ -1698,14 +1752,29 @@ def write_split_tex(
     panels = [("expanding", th_fn, 1.0), ("rolling", th_fn, 1.0),
               ("expanding", act_fn, MILL), ("rolling", act_fn, MILL)]
     coords = [_panel_coords(window_cfg, fn, test_years, kind, scale=s) for kind, fn, s in panels]
-    y_top_act = float(np.ceil(max(c.max() for c in coords[2:]) * 2) / 2)  # shared, rounded to 0.5
+    y_top_act = float(np.ceil(max(c.max() for c in coords[2:]) * 2) / 2)
 
     x0, x1 = test_years[0], test_years[-1]
     xticks = ",".join(str(y) for y in range(int(np.ceil(x0 / 5) * 5), x1 + 1, 5))
 
+    if caption is None:
+        w = window_cfg
+        caption = (
+            f"Training, validation and testing samples for each testing year {x0}--{x1}. "
+            f"The left column shows the expanding window, the right column the rolling window. "
+            f"The upper row is a schematic with an equal number of observations in every period; "
+            f"the lower row uses the actual number of observations in the feature panel. "
+            f"Each vertical slice at testing year $t$ shows the cumulative observations at the "
+            f"boundaries of the training sample (from {w.train_start_year} for the expanding window), "
+            f"the {w.val_end_year - w.val_start_year + 1}-year validation sample and the one-year test sample."
+        )
+
     L = [
         r"% Requires: \usepackage{pgfplots}, \pgfplotsset{compat=1.18},",
         r"% \usepgfplotslibrary{groupplots,fillbetween}",
+        r"\begin{figure}[htbp]",
+        r"\centering",
+        r"\label{fig:splitting_schemes}",
         r"\begin{tikzpicture}",
         r"\definecolor{splitTrain}{HTML}{0072B2}",
         r"\definecolor{splitVal}{HTML}{E69F00}",
@@ -1717,23 +1786,19 @@ def write_split_tex(
         rf"  width=0.50\textwidth, height=5cm, xmin={x0}, xmax={x1}, ymin=0,",
         rf"  xtick={{{xticks}}}, xticklabel style={{/pgf/number format/1000 sep={{}}}},",
         r"  xlabel={Testing year}, tick align=outside, axis on top,",
-        r"  ymajorgrids, grid style={gray!25, very thin}, tick style={gray},",
-        r"  every axis title/.style={font=\small\bfseries}, label style={font=\small},",
-        r"  tick label style={font=\footnotesize},",
+        r"  tick style={gray}, label style={font=\small, align=center}, tick label style={font=\footnotesize},",
         r"]",
     ]
 
     cols = ["splitTrain", "splitVal", "splitTest"]
     names = ["Training", "Validation", "Testing"]
-    titles = ["Expanding window", "Rolling window", "", ""]
 
     for i, ((kind, _, _), c) in enumerate(zip(panels, coords)):
         theory = i < 2
         opts = []
-        if titles[i]:
-            opts.append(f"title={{{titles[i]}}}")
         if i % 2 == 0:
-            opts.append("ylabel={Share of timeline}" if theory else "ylabel={Observations (millions)}")
+            opts.append(r"ylabel={Schematic share\\of observations}" if theory
+                else r"ylabel={Actual observations\\(millions)}")
         opts.append("ymax=1, ytick={0,0.25,0.5,0.75,1}" if theory else f"ymax={y_top_act:g}")
         if i == 0:
             opts += [
@@ -1755,13 +1820,210 @@ def write_split_tex(
 
     L += [
         r"\end{groupplot}",
+        r"\node[font=\small\bfseries, anchor=south] at ($(group c1r1.north)+(0,0.25cm)$) {Expanding window};",
+        r"\node[font=\small\bfseries, anchor=south] at ($(group c2r1.north)+(0,0.25cm)$) {Rolling window};",
+        r"\path (group c1r1.north west) -- (group c2r1.north east) coordinate[midway] (splittop);",
+        rf"\node[font=\normalsize\bfseries, anchor=south] at ($(splittop)+(0,1.0cm)$) {{{title}}};",
         r"\path (group c1r2.south west) -- (group c2r2.south east) coordinate[midway] (splitmid);",
         r"\node[anchor=north, yshift=-1.1cm] at (splitmid) {\ref{splitleg}};",
         r"\end{tikzpicture}",
+        rf"\caption{{{caption}}}",
+        rf"\label{{{label}}}",
+        r"\end{figure}",
     ]
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(L), encoding="utf-8")
     return out
+
+
+FREQ_STYLE = {          # key: (legend label, HTML colour)
+    "Monthly": "1B6CA8",
+    "Quarterly": "E08A1E",
+    "Annual": "4C9A4C",
+    "Other": "8C8C8C",
+}
+
+
+def _frequency_lookup(freq_config) -> dict[str, str]:
+    lookup = {}
+    for names, label in (
+        (freq_config.cols_vars_monthly, "Monthly"),
+        (freq_config.cols_vars_quarterly, "Quarterly"),
+        (freq_config.cols_vars_annual, "Annual"),
+    ):
+        for name in names:
+            if name in lookup:
+                raise ValueError(f"{name} appears in more than one frequency list.")
+            lookup[name] = label
+    return lookup
+
+
+def _assign_frequency(feature: str, lookup: dict[str, str]) -> str:
+    if feature in lookup:
+        return lookup[feature]
+    matches = [c for c in lookup if feature.startswith(f"{c}_")]
+    return lookup[max(matches, key=len)] if matches else "Other"
+
+
+def feature_importance_plot(
+    importance_dir: str | Path,
+    output_path: str | Path,
+    file_name: str,
+    freq_config,
+    models: dict[str, str] | None = None,
+    top_n: int = 25,
+    show_std: bool = True,
+    sample_years: str = "",
+    label: str = "fig:feature_importance",
+) -> Path:
+    """
+    Write a LaTeX figure (pgfplots) with average feature importance per model.
+
+    Reads feature_importance_average_<model>.csv (feature, mean_importance,
+    std_importance). Bars are coloured by update frequency; whiskers show
+    ±1 std across yearly refits, truncated at zero.
+
+    Requires \\usepackage{pgfplots} and \\usepackage{xcolor} in the preamble.
+    """
+    models = models or {"randomforest": "Random Forest", "gbrt": "GBRT"}
+    if not re.fullmatch(r"[A-Za-z0-9:._-]+", label):
+        raise ValueError("Use a simple LaTeX label.")
+
+    importance_dir = Path(importance_dir)
+    lookup = _frequency_lookup(freq_config)
+
+    def escape_latex(text):
+        replacements = {
+            "\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
+            "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
+            "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+        }
+        return "".join(replacements.get(c, c) for c in str(text))
+
+    frames = {}
+    for key, title in models.items():
+        path = importance_dir / f"feature_importance_average_{key}.csv"
+        df = pd.read_csv(path)
+        missing = {"feature", "mean_importance", "std_importance"} - set(df.columns)
+        if missing:
+            raise KeyError(f"{path.name}: missing columns {sorted(missing)}")
+        df = (
+            df.sort_values("mean_importance", ascending=False)
+            .head(top_n)
+            .reset_index(drop=True)
+        )
+        df["frequency"] = df["feature"].map(lambda f: _assign_frequency(f, lookup))
+        unmatched = df.loc[df["frequency"].eq("Other"), "feature"].tolist()
+        if unmatched:
+            logger.warning(f"{title}: no frequency found for {unmatched}")
+        frames[title] = df
+
+    n_rows = max(len(df) for df in frames.values())
+    height_cm = max(5.0, 0.38 * n_rows + 1.5)
+    panel_width = f"{0.98 / len(frames):.3f}"
+    used = [f for f in FREQ_STYLE if any(f in df["frequency"].values for df in frames.values())]
+
+    lines = [
+        r"\begin{figure}[htbp]",
+        r"\centering",
+        r"\begingroup",
+    ]
+    lines += [rf"\definecolor{{freq{f.lower()}}}{{HTML}}{{{FREQ_STYLE[f]}}}" for f in used]
+
+    for i, (title, df) in enumerate(frames.items()):
+        n = len(df)
+        ticks = ",".join(str(k) for k in range(n))
+        tick_labels = ",".join("{" + escape_latex(f) + "}" for f in df["feature"])
+
+        lines += [
+            rf"\begin{{minipage}}[t]{{{panel_width}\textwidth}}",
+            r"\centering",
+            r"\begin{tikzpicture}",
+            r"\begin{axis}[",
+            r"width=\linewidth,",
+            rf"height={height_cm:.1f}cm,",
+            r"xbar,",
+            r"bar width=4pt,",
+            r"y dir=reverse,",
+            r"xmin=0,",
+            rf"ymin=-0.7, ymax={n - 0.3:.1f},",
+            rf"ytick={{{ticks}}},",
+            rf"yticklabels={{{tick_labels}}},",
+            r"yticklabel style={font=\tiny},",
+            r"xticklabel style={font=\scriptsize},",
+            r"xlabel style={font=\scriptsize},",
+            r"title style={font=\small},",
+            rf"title={{{escape_latex(title)}}},",
+            (r"xlabel={Average importance ($\pm 1$ std)}," if show_std
+             else r"xlabel={Average importance},"),
+            r"xmajorgrids=true,",
+            r"grid style={gray!25},",
+            r"]",
+        ]
+
+        for freq in used:
+            sub = df[df["frequency"].eq(freq)]
+            if sub.empty:
+                continue
+            coords = []
+            for idx, row in sub.iterrows():
+                mean = float(row["mean_importance"])
+                std = 0.0 if pd.isna(row["std_importance"]) else float(row["std_importance"])
+                if show_std:
+                    lower = min(std, mean)
+                    coords.append(
+                        f"({mean:.8f},{idx}) += ({std:.8f},0) -= ({lower:.8f},0)"
+                    )
+                else:
+                    coords.append(f"({mean:.8f},{idx})")
+            error_opts = (
+                r",error bars/.cd,x dir=both,x explicit,"
+                r"error bar style={black,line width=0.4pt}"
+                if show_std else ""
+            )
+            lines.append(
+                rf"\addplot[fill=freq{freq.lower()},draw=none,bar shift=0pt"
+                rf"{error_opts}] coordinates {{{' '.join(coords)}}};"
+            )
+
+        lines += [r"\end{axis}", r"\end{tikzpicture}", r"\end{minipage}"]
+        if i < len(frames) - 1:
+            lines.append(r"\hfill")
+
+    legend = r"\quad ".join(
+        rf"\textcolor{{freq{f.lower()}}}{{\rule{{0.8em}}{{0.8em}}}}\ {f}" for f in used
+    )
+    lines += [
+        r"\par\medskip",
+        rf"{{\footnotesize {legend}}}",
+        r"\endgroup",
+        (
+            rf"\caption{{Average feature importance of the top {top_n} "
+            r"characteristics by model"
+            + (f": {escape_latex(sample_years)}" if sample_years else "")
+            + "}"
+        ),
+        rf"\label{{{label}}}",
+        r"\par\smallskip",
+        (
+            r"{\footnotesize\raggedright Notes: Bars show impurity-based feature "
+            r"importance averaged over all yearly refits (importances sum to one "
+            r"within each fit). "
+            + (r"Whiskers show $\pm 1$ standard deviation across yearly refits. "
+               if show_std else "")
+            + r"Colours indicate the update frequency of the underlying "
+            r"characteristic (monthly, quarterly, annual).\par}"
+        ),
+        r"\end{figure}",
+    ]
+
+    output_path = Path(output_path)
+    ensure_dir(output_path)
+    out = output_path / f"{file_name}.tex"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    logger.info(f"Visualisation part finished: {out.name} saved to: {output_path}")
+    return out
+
 
