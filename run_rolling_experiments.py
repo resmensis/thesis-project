@@ -36,7 +36,7 @@ def main():
     freq_cfg = CharacteristicsFrequency()
     log_cfg = LoggingConfig()
     window_cfg = WindowConfig(window_type="rolling")
-    model_cfg = ModelSelectionConfig(run_all_models = True,
+    model_cfg = ModelSelectionConfig(run_all_models = False,
                                      models_to_run= ["LinearSVR", "MLP"]
                                     )
     eval_cfg = EvaluationConfig()
