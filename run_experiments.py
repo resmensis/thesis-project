@@ -30,14 +30,14 @@ def main():
     repro_cfg = ReproducibilityConfig(random_state=42)
     cache_cfg = CacheConfig(force_rebuild_feature_set=False, force_rebuild_dataset=False)
     data_cfg = DataFilesConfig()
-    run_ctrl_cfg = RunControlConfig(feature_panel_only=False, load_predictions=True) 
+    run_ctrl_cfg = RunControlConfig(feature_panel_only=False, load_predictions=False) 
     regime_cfg = DataRegimeConfig(mode="full", include_industry_dummies=False, include_macro_interactions=False, use_all_macros=True, ols3_only_mode=False)
     grid_cfg = HyperGridConfig(use_extended_grids=True)
     freq_cfg = CharacteristicsFrequency()
     log_cfg = LoggingConfig()
     window_cfg = WindowConfig(window_type="expanding")
     model_cfg = ModelSelectionConfig(run_all_models = True,
-                                     models_to_run= ["MLP"]
+                                     models_to_run= ["LinearSVR", "MLP"]
                                     )
     eval_cfg = EvaluationConfig()
     # Set global seed ONCE at the start - ensures reproducibility across all runs

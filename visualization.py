@@ -18,18 +18,12 @@ def r2_metrics(
     file_name: str,
     sample_years: str,
     label: str = "tab:stock_prediction_performance",
-    n_obs_overall: int | None = None,
 ) -> Path:
     """
     Write a Gu et al. Table 1-style LaTeX table with a grouped bar chart.
 
     Required columns:
-        model, r2_overall, r2_top, r2_bottom, subsample_size
-
-    Optional column:
-        n_obs_overall: number of out-of-sample stock-month observations per model.
-        If absent, the n_obs_overall argument is used for all models. If neither is
-        given, no N row is reported.
+        model, r2_overall, r2_top, r2_bottom, subsample_size, n_obs_overall, n_obs_top
 
     R2 values must be fractions, not percentages.
     Model labels supplied by the caller are treated as LaTeX.
@@ -75,17 +69,23 @@ def r2_metrics(
         [np.inf, -np.inf], np.nan
     )
 
-    # Number of observations: per-model column takes priority over argument.
-    if "n_obs_overall" in table.columns:
-        table["n_obs_overall"] = pd.to_numeric(table["n_obs_overall"], errors="raise")
-    elif n_obs_overall is not None:
-        table["n_obs_overall"] = float(n_obs_overall)
-    report_n = "n_obs_overall" in table.columns
-    if report_n:
-        table["n_obs_overall"] = table["n_obs_overall"].replace([np.inf, -np.inf], np.nan)
-        valid_n = table["n_obs_overall"].dropna()
-        if (valid_n < 0).any() or (valid_n != valid_n.round()).any():
-            raise ValueError("n_obs_overall must contain non-negative integers.")
+    n_obs = pd.to_numeric(
+        table["n_obs_overall"], errors="raise"
+    ).dropna().unique()
+
+    if len(n_obs) != 1 or n_obs[0] <= 0 or n_obs[0] != int(n_obs[0]):
+        raise ValueError("Expected one positive integer n_obs_overall.")
+
+    n_obs_overall = int(n_obs[0])
+
+    n_obs_top = pd.to_numeric(
+        table["n_obs_top"], errors="raise"
+    ).dropna().unique()
+
+    if len(n_obs_top) != 1 or n_obs_top[0] <= 0 or n_obs_top[0] != int(n_obs_top[0]):
+        raise ValueError("Expected one positive integer n_obs_top.")
+
+    n_obs_sub = int(n_obs_top[0])
 
     preferred_order = eval_config.preferred_order
 
@@ -191,12 +191,6 @@ def r2_metrics(
         table_row(f"Bottom {subsample_size:,}", "r2_bottom"),
     ]
 
-    if report_n:
-        lines.extend([
-            r"\midrule",
-            count_row(r"$N$"),
-        ])
-
     lines.extend([
         r"\bottomrule",
         r"\end{tabular*}",
@@ -259,18 +253,17 @@ def r2_metrics(
 
     notes = (
         r"\item This table reports monthly out-of-sample stock-level "
-        r"$R^2_{\mathrm{OOS}}$ in percent for each model. "
-        r"All denotes the full evaluation sample. "
-        f"Top {subsample_size:,} and Bottom {subsample_size:,} denote "
+        r"$R^2_{\mathrm{OOS}}$ in percentage for each model. "
+        r"$All$ denotes the full testing sample. "
+        f"$Top {subsample_size:,}$ and $Bottom {subsample_size:,}$ denote "
         "the largest and smallest market-value stocks selected "
         "within each month, respectively. "
     )
 
-    if report_n:
-        notes += (
-            r"$N$ denotes the number of stock-month observations in the "
-            r"out-of-sample evaluation sample. "
-        )
+    notes += (
+        f"The out-of-sample testing sample contains {n_obs_overall} observations."
+        f"The top and bottom subsamplee contain {n_obs_sub} observations."
+    )
 
     notes += (
         f"The out-of-sample period is {escape_latex(sample_years)}. "
@@ -1380,31 +1373,17 @@ def cumulative_returns(
         r"\end{tikzpicture}",
     ])
 
-    short_text = (
-        "the negative of the bottom-decile cumulative log return"
-        if invert_short
-        else "the cumulative log return of the bottom decile itself"
-    )
     notes = (
         r"\par\medskip\begingroup\footnotesize\emph{Notes:} "
-        r"The figure shows cumulative log returns of value-weighted decile "
+        r"The figure shows cumulative log returns of decile "
         r"portfolios sorted on out-of-sample return forecasts. Solid lines "
         r"denote the long position (top decile); dashed lines denote the "
-        f"short position ({short_text}). "
+        r"short position (bottom decile). "
         r"Shaded areas indicate NBER recessions. "
     )
-    if market_cum is not None:
-        notes += (
-            r"The S\&P 500 line is the cumulative excess return of a "
-            r"value-weighted proxy built from the largest 500 stocks by "
-            r"lagged market equity. "
-        )
-    else:
-        notes += r"No market benchmark was supplied. "
     notes += (
-        f"The out-of-sample period is {escape_latex(sample_years)}; "
-        f"the plotted sample spans {common[0]:%Y-%m} to {common[-1]:%Y-%m} "
-        f"({len(common)} common months)."
+        f"The out-of-sample period is {escape_latex(sample_years)}. "
+        r"All portfolios are value-weighted."
         r"\endgroup"
     )
     lines.extend([notes, r"\end{figure}"])

@@ -140,7 +140,7 @@ class HyperGridConfig:
     linear_svr_extended: Dict = field(default_factory=lambda: {
         "epsilon": [0.0, 0.0001, 0.001, 0.01, 0.1],
         "C": [0.001, 0.01, 0.1, 1.0, 10.0],
-        "max_iter": [5000],
+        "max_iter": [2000],
     })
 
     rf_base: Dict = field(default_factory=lambda: {
@@ -186,12 +186,9 @@ class HyperGridConfig:
 
     mlp_extended: Dict = field(default_factory=lambda: {
         "activation": ["relu"],
-        # sklearn uses L2 regularization, not Gu et al.'s L1 penalty.
-        "alpha": [1e-5, 1e-4, 1e-3],
-        "learning_rate_init": [0.001, 0.01],
-        "batch_size": [10000],
-        "max_iter": [100],
-        "n_iter_no_change": [5],
+        "alpha": [1e-6, 1e-5, 1e-4, 1e-3, 1e-2],
+        "learning_rate_init": [0.0001, 0.001, 0.01, 0.1],
+        "max_iter": [500],
     })
 
     lstm_base: Dict = field(default_factory=lambda: {

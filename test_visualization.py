@@ -26,6 +26,7 @@ from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metric
 
 used_merged: bool = False
 
+
 repro_cfg = ReproducibilityConfig(random_state=42)
 cache_cfg = CacheConfig(force_rebuild_feature_set=False, force_rebuild_dataset=False)
 data_cfg = DataFilesConfig()
@@ -141,7 +142,7 @@ for i in ["expanding","rolling"]:
         file_name=f"r2_extended_{i}",
         sample_years="1987 -- 2021",
         label="tab:stock_prediction_performance_extended",
-        
+
     )
 
     r2_metrics_original_table = r2_metrics(
