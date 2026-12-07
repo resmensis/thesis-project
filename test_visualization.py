@@ -21,7 +21,7 @@ from dataset_builder import build_complete_dataset
 from features import build_feature_panel
 from prediction_window import run_pred_window
 from evaluation import evaluate_predictions
-from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metrics, cumulative_returns, portfolio_r2, feature_importance_plot
+from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metrics, cumulative_returns, portfolio_r2, feature_importance_plot, correlation_heatmap
 
 
 used_merged: bool = False
@@ -208,3 +208,15 @@ for i in ["expanding","rolling"]:
         sample_years="1987--2021",
     )
 
+
+
+feature_panel = pd.read_parquet(feature_panel_path)
+feature_cols = maybe_load_pickle(feature_cols_path)
+
+correlation_heatmap(
+    feature_panel=feature_panel,
+    feature_cols=[c for c in feature_cols if c in feature_panel.columns],
+    output_path=f"output/{regime_cfg.mode}_features/visualization",
+    file_name="correlation_heatmap_characteristics",
+    date_col="date",
+)

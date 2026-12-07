@@ -140,7 +140,7 @@ class HyperGridConfig:
     linear_svr_extended: Dict = field(default_factory=lambda: {
         "epsilon": [0.0, 0.0001, 0.001, 0.01, 0.1],
         "C": [0.001, 0.01, 0.1, 1.0, 10.0],
-        "max_iter": [2000],
+        "max_iter": [1000],
     })
 
     rf_base: Dict = field(default_factory=lambda: {
@@ -191,25 +191,6 @@ class HyperGridConfig:
         "max_iter": [500],
     })
 
-    lstm_base: Dict = field(default_factory=lambda: {
-        "hidden_dim": [16, 32],
-        "num_layers": [1],
-        "dropout": [0.0, 0.1],
-        "learning_rate": [1e-3],
-        "seq_len": 12,
-        "epochs": 20,
-        "batch_size": 1024,
-    })
-
-    lstm_extended: Dict = field(default_factory=lambda: {
-        "hidden_dim": [16, 32, 64],
-        "num_layers": [1, 2],
-        "dropout": [0.0, 0.1, 0.2],
-        "learning_rate": [1e-3, 5e-4],
-        "seq_len": 12,
-        "epochs": 30,
-        "batch_size": 1024,
-    })
 
 
 @dataclass

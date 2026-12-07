@@ -545,7 +545,6 @@ def dm_tests(
             r"and Newey--West standard errors. "
             r"The out-of-sample period is "
             + escape_latex(sample_years)
-            + r". Undefined or unavailable comparisons are shown as --."
         ),
         r"\end{tablenotes}",
         r"\end{threeparttable}",
@@ -2005,4 +2004,114 @@ def feature_importance_plot(
     logger.info(f"Visualisation part finished: {out.name} saved to: {output_path}")
     return out
 
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import linkage, leaves_list
+from scipy.spatial.distance import squareform
+
+
+def correlation_heatmap(
+    feature_panel: pd.DataFrame,
+    feature_cols: list[str],
+    output_path: str | Path,
+    file_name: str,
+    date_col: str = "date",
+    method: str = "spearman",
+    min_obs: int = 100,
+    cluster: bool = True,
+    labels: dict[str, str] | None = None,
+    figsize: tuple[float, float] = (9.0, 8.0),
+    label_fontsize: float = 4.5,
+    top_pairs: int = 20,
+) -> Path:
+    """
+    Average monthly cross-sectional correlation heatmap (appendix figure).
+
+    Correlations are computed within each month and then averaged over time.
+    Features are optionally ordered by hierarchical clustering on 1 - |rho|.
+    Writes <file_name>.pdf, <file_name>_matrix.csv, <file_name>_top_pairs.csv.
+    """
+    missing = {date_col, *feature_cols}.difference(feature_panel.columns)
+    if missing:
+        raise KeyError(f"Missing columns: {sorted(missing)}")
+    if method not in {"spearman", "pearson"}:
+        raise ValueError("method must be 'spearman' or 'pearson'.")
+
+    data = feature_panel[[date_col, *feature_cols]].copy()
+    data[feature_cols] = data[feature_cols].replace([np.inf, -np.inf], np.nan)
+
+    mats = []
+    for _, g in data.groupby(date_col):
+        x = g[feature_cols]
+        if len(x) < min_obs:
+            continue
+        mats.append(x.corr(method=method, min_periods=min_obs).to_numpy())
+
+    if not mats:
+        raise ValueError("No month has enough observations.")
+
+    avg = pd.DataFrame(
+        np.nanmean(np.stack(mats), axis=0),
+        index=feature_cols,
+        columns=feature_cols,
+    )
+    np.fill_diagonal(avg.values, 1.0)
+
+    if cluster:
+        dist = (1.0 - avg.abs().fillna(0.0)).to_numpy()
+        dist = (dist + dist.T) / 2.0
+        np.fill_diagonal(dist, 0.0)
+        order = leaves_list(
+            linkage(squareform(dist, checks=False), method="average")
+        )
+        avg = avg.iloc[order, order]
+
+    names = [(labels or {}).get(c, c) for c in avg.columns]
+    n = len(names)
+    mask = np.triu(np.ones((n, n), dtype=bool), k=1)
+    values = np.ma.array(avg.to_numpy(), mask=mask)
+
+    fig, ax = plt.subplots(figsize=figsize)
+    im = ax.imshow(values, cmap="RdBu_r", vmin=-1, vmax=1,
+                   interpolation="nearest", aspect="equal")
+    ax.set_xticks(range(n))
+    ax.set_yticks(range(n))
+    ax.set_xticklabels(names, rotation=90, fontsize=label_fontsize)
+    ax.set_yticklabels(names, fontsize=label_fontsize)
+    ax.tick_params(length=1.5, width=0.4)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+
+    cbar = fig.colorbar(im, ax=ax, fraction=0.035, pad=0.02)
+    cbar.set_label(f"Average monthly {method.capitalize()} correlation",
+                   fontsize=7)
+    cbar.ax.tick_params(labelsize=6)
+
+    out_dir = Path(output_path)
+    ensure_dir(out_dir)
+    fig_path = out_dir / f"{file_name}.pdf"
+    fig.savefig(fig_path, bbox_inches="tight")
+    plt.close(fig)
+
+    avg.to_csv(out_dir / f"{file_name}_matrix.csv")
+
+    tri = avg.where(~np.triu(np.ones((n, n), dtype=bool)))
+    pairs = (
+        tri.stack()
+        .rename("rho")
+        .rename_axis(["feature_a", "feature_b"])
+        .reset_index()
+    )
+    pairs = pairs.reindex(
+        pairs["rho"].abs().sort_values(ascending=False).index
+    ).head(top_pairs)
+    pairs.to_csv(out_dir / f"{file_name}_top_pairs.csv", index=False)
+
+    logger.info(
+        f"Visualisation part finished: {file_name}.pdf saved to: {fig_path} "
+        f"({len(mats)} monthly cross-sections, {n} features)"
+    )
+    return fig_path
 
