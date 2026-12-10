@@ -30,7 +30,7 @@ def main():
     repro_cfg = ReproducibilityConfig(random_state=42)
     cache_cfg = CacheConfig(force_rebuild_feature_set=False, force_rebuild_dataset=False)
     data_cfg = DataFilesConfig()
-    run_ctrl_cfg = RunControlConfig(feature_panel_only=False, load_predictions=False) 
+    run_ctrl_cfg = RunControlConfig(feature_panel_only=False, load_predictions=True) 
     regime_cfg = DataRegimeConfig(mode="full", include_industry_dummies=False, include_macro_interactions=False, use_all_macros=True, ols3_only_mode=False)
     grid_cfg = HyperGridConfig(use_extended_grids=True)
     freq_cfg = CharacteristicsFrequency()
