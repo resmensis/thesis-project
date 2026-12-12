@@ -24,7 +24,7 @@ from evaluation import evaluate_predictions
 from visualization import  r2_metrics, dm_tests, r2_comparison, portfolio_metrics, cumulative_returns, portfolio_r2, feature_importance_plot, correlation_heatmap
 
 
-used_merged: bool = False
+used_merged: bool = True
 
 
 repro_cfg = ReproducibilityConfig(random_state=42)
@@ -141,8 +141,7 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"r2_extended_{i}",
         sample_years="1987 -- 2021",
-        label="tab:stock_prediction_performance_extended",
-
+        label=f"tab:stock_prediction_performance_extended_{i}",
     )
 
     r2_metrics_original_table = r2_metrics(
@@ -151,7 +150,7 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"r2_original_{i}",
         sample_years="1987 -- 2016",
-        label="tab:stock_prediction_performance_original"
+        label=f"tab:stock_prediction_performance_original_{i}"
     )
 
     dm_tests_table = dm_tests(
@@ -160,6 +159,7 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"dm_tests_{i}",
         sample_years="1987 -- 2021",
+        label=f"tab:diebold_mariano_tests_{i}"
     )
 
     r2_comparison_table = r2_comparison(
@@ -170,6 +170,7 @@ for i in ["expanding","rolling"]:
         file_name=f"r2_comparison_{i}",
         original_years="1987 -- 2016",
         extended_years="1987 -- 2021",
+        label=f"tab:r2_comparison_{i}"
     )
 
     portfolio_table = portfolio_metrics(
@@ -178,6 +179,7 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"ml_portfolio_performance_{i}",
         sample_years="1987 -- 2021",
+        label=f"tab:portfolio_performance_{i}"
     )
 
     cumulative_table = cumulative_returns(
@@ -187,6 +189,7 @@ for i in ["expanding","rolling"]:
         file_name=f"cumulative_returns_{i}",
         sample_years="1987--2021",
         sp500_returns=pd.read_parquet(path_sp500_returns),
+        label=f"fig:cumulative_returns_{i}"
     )
 
     portfolio_r2_table = portfolio_r2(
@@ -196,6 +199,7 @@ for i in ["expanding","rolling"]:
         output_path=visualization_path,
         file_name=f"prespecified_portfolio_r2_{i}",
         sample_years="1987 -- 2021",
+        label=f"tab:portfolio_r2_{i}"
     )
 
     feature_importance_plot(
@@ -206,6 +210,7 @@ for i in ["expanding","rolling"]:
         top_n=25,
         show_std=False,
         sample_years="1987--2021",
+        label=f"fig:feature_importance_{i}"
     )
 
 

@@ -309,7 +309,7 @@ class EvaluationConfig:
         "NN4": "NN4",
         "NN5": "NN5",
         "PCR_Huber": "PCR",
-        "LinearSVR": "LinSVR",
+        "LinearSVR": "SVR",
         "OLS_3_old": "Huber-3",
     })
 
@@ -337,7 +337,7 @@ class EvaluationConfig:
     # Models drawn in the cumulative-return figure (Gu et al. Figure 9).
     # Models missing from the data are skipped with a log message.
     cumulative_return_models: List[str] = field(default_factory=lambda: [
-        "OLS_3", "PLS", "PCR_Linear", "RandomForest", "GBRT", "NN4",
+        "OLS_3", "PLS", "PCR_Huber", "RandomForest", "GBRT", "NN4", "LinearSVR"
     ])
 
     # NBER recession periods as (first month, last month), "YYYY-MM".

@@ -589,8 +589,8 @@ def r2_comparison(
         ("OLS_3", "OLS-3", "+H", 0.16),
         ("PLS", "PLS", "", 0.27),
         ("PCR_Linear", "PCR", "", 0.26),
-        ("ENet", "ENet", "+H", 0.11),
-        ("GLM", "GLM", "+H", 0.19),
+        #("ENet", "ENet", "+H", 0.11),
+        #("GLM", "GLM", "+H", 0.19),
         ("RandomForest", "RF", "", 0.33),
         ("GBRT", "GBRT", "+H", 0.34),
         ("NN1", "NN1", "", 0.33),
@@ -1003,24 +1003,18 @@ def portfolio_metrics(
             r"\begin{tablenotes}[flushleft]",
             r"\footnotesize",
             (
-                r"\item Notes: Stocks are sorted into deciles each month "
+                r"\item Stocks are sorted into deciles each month "
                 r"by their predicted returns. Low(L) and High(H) denote "
                 r"the lowest- and highest-prediction deciles. "
                 r"Pred is the average predicted monthly return; Avg is "
                 r"the average realized monthly excess return; SD is the "
                 r"standard deviation of realized monthly excess returns. "
                 r"Pred, Avg, and SD are expressed in percent. "
-                r"SR is the annualized Sharpe ratio supplied by the "
-                r"evaluation function. H--L denotes the high-minus-low "
-                r"portfolio; its statistics are taken directly from the "
-                r"portfolio metrics, not calculated by subtracting "
-                r"decile standard deviations or Sharpe ratios. "
+                r"SR is the annualized Sharpe ratio. H--L denotes the high-minus-low portfolio. "
                 r"Portfolios are "
                 + weighting_title.lower()
                 + r". The evaluation period is "
                 + escape_latex(sample_years)
-                + r". Models in exclude\_from\_table are omitted. "
-                r"Unavailable or nonfinite results are shown as --."
             ),
             r"\end{tablenotes}",
             r"\end{threeparttable}",
@@ -1367,17 +1361,18 @@ def cumulative_returns(
     # Boxed key as the last legend entry (Gu et al. style)
     lines.extend([
         r"\addlegendimage{empty legend}",
-        r"\addlegendentry{\fbox{\strut solid = long\quad dash = short}}",
+        #r"\addlegendentry{\fbox{\strut solid = long\quad dash = short}}",
         r"\end{axis}",
         r"\end{tikzpicture}",
     ])
 
     notes = (
-        r"\par\medskip\begingroup\footnotesize\emph{Notes:} "
-        r"The figure shows cumulative log returns of decile "
+        r"\par\medskip\begingroup\footnotesize\emph{} "
+        r"The figure shows cumulative log returns of selected decile "
         r"portfolios sorted on out-of-sample return forecasts. Solid lines "
-        r"denote the long position (top decile); dashed lines denote the "
+        r"denote the long position (top decile), dashed lines denote the "
         r"short position (bottom decile). "
+        r"SP500-$R_f$ denotes the S\&P500 as measure of risk free returns. "
         r"Shaded areas indicate NBER recessions. "
     )
     notes += (
@@ -1644,7 +1639,7 @@ def portfolio_r2(
         r"\begin{tablenotes}[flushleft]",
         r"\footnotesize",
         (
-            r"\item Notes: Entries report monthly out-of-sample "
+            r"\item Table report monthly out-of-sample "
             r"$R^2_{\mathrm{OOS}}$ in percent, computed on portfolio-level "
             r"returns and forecasts. The 29 portfolios (an S\&P 500 proxy, "
             r"five factor portfolios, and 24 size double-sorted portfolios) "
@@ -1654,8 +1649,7 @@ def portfolio_r2(
             r"Factor portfolios are monthly sorts on the evaluation "
             r"universe, not the official French portfolios. "
             r"$R^2_{\mathrm{OOS}}$ uses the zero-benchmark denominator "
-            r"$\sum r^2$. Model columns follow the order and labels of "
-            r"the stock-level performance table. "
+            r"$\sum r^2$. "
             r"The out-of-sample period is "
             + escape_latex(sample_years)
             + r". A dash denotes an unavailable or nonfinite result."
@@ -1986,7 +1980,7 @@ def feature_importance_plot(
         rf"\label{{{label}}}",
         r"\par\smallskip",
         (
-            r"{\footnotesize\raggedright Notes: Bars show impurity-based feature "
+            r"{\footnotesize\raggedright Bars show impurity-based feature "
             r"importance averaged over all yearly refits (importances sum to one "
             r"within each fit). "
             + (r"Whiskers show $\pm 1$ standard deviation across yearly refits. "
